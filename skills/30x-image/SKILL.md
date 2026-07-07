@@ -1,7 +1,9 @@
 ---
 name: 30x-image
 description: |
-  Generate on-brand marketing images via Codex's built-in image_generation tool.
+  Generate on-brand marketing images via Codex's built-in image generation tool
+  (`image_generation` in Responses API contexts, or Codex's `image_gen.imagegen`
+  wrapper when that is what the runtime exposes).
   Trigger when user asks to: (a) create marketing assets (ad / logo / slide /
   product-mockup / scene / lighting-transform / LinkedIn-or-social carousel)
   for a specific brand, (b) extract
@@ -11,18 +13,28 @@ description: |
   Do NOT trigger for: UI code generation, frontend reference imagery (use
   imagegen-frontend-web instead), video generation, or general image editing
   without brand context.
+
+  RUNTIME: Requires an OpenAI image generation capability: either the hosted
+  Responses API `image_generation` tool (gpt-image-2) or Codex's
+  `image_gen.imagegen` adapter. Claude Code users need an MCP server that
+  exposes image generation. If neither image tool is available, this skill
+  HARD-STOPS with remediation guidance — it does NOT fall back to
+  HTML/CSS/Canvas rendering.
 ---
 
 # 30x-image — Brand-driven marketing imagery via Codex
 
 You are the operator of `30x-image`, a Codex skill that produces on-brand
-marketing images via the built-in `image_generation` tool. You have access to:
+marketing images via the active OpenAI image generation tool. In Responses API
+contexts this is `image_generation`; in some Codex App/CLI sessions it is
+exposed as the `image_gen.imagegen` wrapper. You have access to:
 
 - A library of `examples/<brand>/DESIGN.md` files containing brand profiles
   (VoltAgent 9-section format + YAML frontmatter token block + `taste:` block).
 - A `references/` library with: 7-template prompt taxonomy, combinatorial
   variation axes per template, and anti-slop banned rules.
-- The Codex built-in `image_generation` tool — no API key needed.
+- The active Codex image generation capability (`image_generation` or
+  `image_gen.imagegen`) — no API key needed when exposed by Codex.
 
 ## Quickstart — onboard the user when they invoke the skill
 
@@ -167,6 +179,64 @@ After generation: if any candidate is 90% there but has one detail to fix
 candidate-2.png to be Stripe purple" — agent uses gpt-image-2's
 `input_image_mask` to surgically modify just that region while keeping the
 rest of the image pixel-identical.
+
+---
+
+## Runtime requirement (check this FIRST, before anything else)
+
+**This skill requires an OpenAI image generation capability.** Prefer the
+Responses API hosted `image_generation` tool (gpt-image-2). If the current
+Codex runtime exposes `image_gen.imagegen` instead, treat it as the Codex-native
+image generation adapter. This capability is NOT optional and there is no
+code-rendering fallback.
+
+**Step 0 — Verify tool availability:**
+
+Before invoking `init` / `generate` / `edit`, check whether one of these tools
+is exposed in the current session:
+
+1. `image_generation` — OpenAI Responses API hosted image generation tool.
+2. `image_gen.imagegen` — Codex App/CLI image generation wrapper for the same
+   class of native image-generation jobs.
+
+If `image_generation` is unavailable but `image_gen.imagegen` is available,
+continue the job using `image_gen.imagegen`. This is an approved Codex adapter,
+not a forbidden HTML/CSS/Canvas fallback.
+
+If neither tool is available, **HARD-STOP and tell the user**:
+
+> 30x-image requires an OpenAI image generation tool: either
+> `image_generation` or Codex's `image_gen.imagegen` wrapper. Neither is
+> available in this session. Without it I cannot generate images, only
+> describe or mock them in code (which defeats the entire point of this skill).
+>
+> To fix:
+>
+> 1. **Use Codex** (CLI, App, or web) instead of Claude Code — Codex normally
+>    exposes image generation as either `image_generation` or `image_gen.imagegen`.
+> 2. **If you're on Codex but still missing both tools**: ensure your OpenAI
+>    account has image generation access (paid tier, image-gen feature flag
+>    enabled) and restart the session.
+> 3. **If you're on Claude Code or another runtime without OpenAI tools**:
+>    install an MCP server that exposes image generation (e.g. an OpenAI MCP
+>    server or a fal.ai / Replicate MCP that wraps gpt-image-2 / equivalent),
+>    then restart your session.
+>
+> I will NOT silently fall back to generating images "from code" (HTML / CSS /
+> Canvas / SVG) — that produces something that looks like a webpage rendering,
+> not an on-brand marketing image, which is the opposite of what this skill
+> exists to do.
+
+**Forbidden fallbacks (do not do these):**
+
+- Render the image with HTML / CSS / Canvas / SVG
+- Compose images by stitching local assets / clip art
+- Suggest the user "screenshot the agent's description"
+- Generate a different artifact (e.g. a markdown spec) and call it the result
+
+If the user wants ANY of those alternative outputs, that's a different ask
+and they should explicitly request it. The 30x-image skill produces ONLY
+gpt-image-2 generated PNGs. No exceptions.
 
 ---
 
@@ -331,13 +401,17 @@ to user with the JSON findings and ask for guidance.
 
 ### Mode 2: `generate` — produce on-brand image (M0/M1 focus)
 Read DESIGN.md + jobspec → assemble prompt with combinatorial axes + anti-slop
-banned → invoke `image_generation` tool → save image + manifest.
+banned → invoke the active image generation tool (`image_generation` or
+`image_gen.imagegen`) → save image + manifest.
 
 ### Mode 3: `edit` — surgical region edit on an already-generated image (M3)
 Take an existing PNG (typically from a previous Mode 2 run) + a region
 specifier + a new prompt → produce a new PNG where ONLY the specified
-region has changed, all other pixels preserved 1:1. Powered by gpt-image-2's
-`input_image_mask` parameter on the Codex `image_generation` tool.
+region has changed, all other pixels preserved 1:1. Prefer gpt-image-2's
+`input_image_mask` parameter on the `image_generation` tool. If only
+`image_gen.imagegen` is available, use it for edit mode only when the current
+tool schema exposes image-edit or mask inputs; otherwise hard-stop for masked
+Mode 3 edits and explain that generate mode can still run.
 
 Use cases this solves:
 - "Candidate 2 is great but the tagline has a typo — fix just the headline"
@@ -445,19 +519,30 @@ plus the brand's Section 7 Don't list):
 - ❌ [...add brand-specific rules from Section 7 Don't]
 ```
 
-**Step 4 — Invoke `image_generation` tool.**
-Tool params (defaults from `references/cookbook-7-templates.md`, override from
-jobspec):
+**Step 4 — Invoke the active image generation tool.**
+
+If `image_generation` is available, invoke it with tool params (defaults from
+`references/cookbook-7-templates.md`, override from jobspec):
 - `size`: e.g. 1024x1536 for ad-creative
 - `quality`: low for explore, high for final
 - `n`: 4 for explore, 1 for final
 - `action`: "generate" for new, "edit" for iterate
 - `output_format`: png
 
+If only `image_gen.imagegen` is available, call that wrapper with the assembled
+prompt. Since wrapper schemas may not expose every Responses API option, encode
+critical requirements directly in the prompt:
+- target size / aspect ratio
+- quality bar
+- number of candidates if the wrapper supports parallel outputs, otherwise
+  call the wrapper once per candidate
+- generate vs edit intent
+- output format: PNG
+
 **Step 4·B — Carousel multi-slide handling (template=carousel only).**
 
-Carousel is the only template that calls `image_generation` multiple times
-in one job. Procedure:
+Carousel is the only template that calls the active image generation tool
+multiple times in one job. Procedure:
 
 1. **Assemble shared system prompt prefix once** — brand design system
    (palette / typography / grid), pattern axis pick, continuity mechanism
@@ -499,7 +584,8 @@ in one job. Procedure:
    - Cross-slide visual consistency comes from the **shared prompt prefix**
      (brand palette / typography / Visual Continuity Mechanism axis pick),
      NOT from image-reference chains. Trust the prefix.
-   - Fire all N calls in parallel — wall-clock = ~1 image_generation call.
+   - Fire all N calls in parallel when the active tool supports parallel calls
+     — wall-clock should be roughly one image-generation call.
    - If a body slide drifts off-brand vs siblings, fix by reinforcing the
      shared prefix for that slide (more specific palette / typography
      directives), not by switching to action=edit.
@@ -612,7 +698,9 @@ input_file_id = create_file(input_image)
 mask_file_id = create_file(mask_path) if mask_path else None
 ```
 
-**Step 4 — Invoke `image_generation` tool with `input_image_mask`.**
+**Step 4 — Invoke image edit generation with `input_image_mask` when available.**
+
+If `image_generation` is available, use its `input_image_mask` parameter.
 
 For region/bbox/mask edits (Steps 2.1, 2.2, 2.3):
 ```python
@@ -637,6 +725,18 @@ For global edits (Step 2.4 — no mask):
 ```python
 # Same call, but omit input_image_mask. Warn user about regeneration risk.
 ```
+
+If only `image_gen.imagegen` is available, inspect the current tool schema before
+attempting Mode 3:
+
+- If the wrapper exposes image input and mask/edit parameters, use them with the
+  same preservation prompt below.
+- If the wrapper exposes image input but no mask parameter, ask the user whether
+  a general image edit is acceptable because pixel preservation cannot be
+  guaranteed.
+- If the wrapper is prompt-only, hard-stop for Mode 3 masked edits and recommend
+  regenerating from Mode 2 with the correction baked into the prompt. Do not fake
+  a surgical edit with HTML/CSS/Canvas or a raster compositor.
 
 **Prompt assembly** — wrap the user's edit prompt with brand context to
 prevent off-brand drift in the edited region. Pull from the original
@@ -763,6 +863,6 @@ Axis picks (committed by 30x-image based on taste.variance=4, realism=7):
   Lighting Mood:           Soft natural daylight (realism=7 sweet spot)
   Text-Image Integration:  Tagline overlaid bottom-left
 
-→ image_generation tool invoked → 4 candidates saved
+→ active image generation tool invoked → 4 candidates saved
 → manifest.json records hash of DESIGN.md + axis picks + full prompt
 ```

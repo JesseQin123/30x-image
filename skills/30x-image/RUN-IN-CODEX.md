@@ -6,7 +6,7 @@
 >   lighting-transform / scene-with-person）combinatorial axes 补完，全部实测通过
 > - M1.5 ✅ — carousel 第 8 模板，多 slide 并行 action=generate，N 张独立 PNG
 > - M2 ✅ — `init` 模式落地：3 路径（getdesign 优先 / Stitch MCP 次之 / LLM 兜底），输出我们的 9 节格式，跑完用 `@google/design.md lint` 校验，auto-inferred 字段标注 `# auto-inferred, please review`
-> - M3 ✅ — `edit` 模式落地：手术刀级区域编辑。用户给已生成的 PNG + 区域描述（自然语言 / bbox / 用户自画 mask / 全局），agent 调 vision 找边界 → 程序生成 mask → 通过 `image_generation` tool 的 `input_image_mask` 参数局部修改，其他像素 1:1 保留。覆盖三种修复场景：错字 / 颜色错误 / 单元素 artifact
+> - M3 ✅ — `edit` 模式落地：手术刀级区域编辑。用户给已生成的 PNG + 区域描述（自然语言 / bbox / 用户自画 mask / 全局），agent 调 vision 找边界 → 程序生成 mask → 通过 active image generation tool 的 mask-aware edit 能力局部修改，其他像素 1:1 保留。若当前 Codex 只暴露 prompt-only `image_gen.imagegen` wrapper，则 Mode 2 生成仍可跑，masked Mode 3 必须 hard-stop。覆盖三种修复场景：错字 / 颜色错误 / 单元素 artifact
 >
 > **关键判断（M1 实测验证）**：DESIGN.md `## 9. Agent Prompt Guide` 的
 > brand-specific cheat sheet **不需要为每个新模板补**。frontmatter（colors /
@@ -23,7 +23,7 @@
 list available skills
 ```
 
-应该看到 `30x-image` 在列表里，描述是 "Generate on-brand marketing images via Codex's built-in image_generation tool..."
+应该看到 `30x-image` 在列表里，描述是 "Generate on-brand marketing images via Codex's built-in image generation tool..."
 
 如果没看到：
 - 检查 `$HOME/.agents/skills/30x-image/SKILL.md` 是否存在
@@ -64,7 +64,7 @@ Save outputs to ./marketing/2026-04-25_stripe-q2-launch/
    "Editorial Offset" 或 "Asymmetric Split"，不是 "Floating Polaroid Scatter"）
 4. **拼 prompt** —— 应该包含 Stripe 颜色（#533afd / #061b31）+ sohne-var 字体 +
    anti-slop 列表
-5. **调 image_generation tool** —— 自动调内置工具，size=1024x1536 quality=high n=4
+5. **调 active image generation tool** —— 自动调内置工具，size=1024x1536 quality=high n=4
 6. **存 4 张候选 + manifest.json**
 
 ---
@@ -129,7 +129,7 @@ Stripe DESIGN.md 跑全模板 sweep。
 
 ### "图不像 Stripe"
 - Codex 可能没读 DESIGN.md。检查 prompt 里是否包含 "#533afd" 和 "sohne-var"
-- 让 Codex 把它实际发给 image_generation 的 prompt 打印出来 audit
+- 让 Codex 把它实际发给 active image generation tool 的 prompt 打印出来 audit
 
 ### "AI slop（紫光晕 / yellow tint）出现"
 - 检查 prompt 末尾是否包含 ANTI-SLOP CONSTRAINTS 列表

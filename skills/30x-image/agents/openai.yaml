@@ -1,6 +1,6 @@
 interface:
   display_name: "30x Image — Brand Marketing Imagery"
-  short_description: "On-brand marketing images via DESIGN.md + Codex built-in image_generation. Zero OpenAI API key required."
+  short_description: "On-brand marketing images via DESIGN.md + Codex image generation (image_generation or image_gen.imagegen). Zero OpenAI API key required."
   brand_color: "#635BFF"
   default_prompt: "Read DESIGN.md, pick a marketing template, generate on-brand image(s)."
 
@@ -12,7 +12,10 @@ dependencies:
   tools:
     - type: "builtin"
       value: "image_generation"
-      description: "Codex built-in gpt-image-2 access — no API key, calls billed via Codex subscription."
+      description: "OpenAI Responses API hosted gpt-image-2 image generation."
+    - type: "builtin"
+      value: "image_gen.imagegen"
+      description: "Codex App/CLI wrapper for native image generation when image_generation is not exposed directly."
 
 # Optional: external CLI dependencies (informational, used by init/generate flows)
 external_cli:

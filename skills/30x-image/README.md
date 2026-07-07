@@ -1,10 +1,11 @@
 # 30x-image
 
-A Codex / Claude Code skill that generates on-brand marketing imagery via the
-built-in `image_generation` tool (gpt-image-2). Pairs a brand `DESIGN.md`
-profile with a 7-template prompt taxonomy, combinatorial variation axes,
-and an anti-slop banned list to produce high-quality marketing creative
-without API keys, drift, or AI defaults.
+A Codex / Claude Code skill that generates on-brand marketing imagery via an
+OpenAI image generation capability: the Responses API `image_generation` tool
+(gpt-image-2) or Codex's `image_gen.imagegen` wrapper when that is what the
+runtime exposes. Pairs a brand `DESIGN.md` profile with a 7-template prompt
+taxonomy, combinatorial variation axes, and an anti-slop banned list to produce
+high-quality marketing creative without API keys, drift, or AI defaults.
 
 ## What it does
 
@@ -105,11 +106,14 @@ Jobspec:
   validated with `@google/design.md` lint, auto-inferred fields marked
   `# auto-inferred, please review`
 - **M3** ✅ — `edit` mode landed: surgical region edits via gpt-image-2's
-  `input_image_mask` parameter. Four region-specifier paths — natural
-  language ("the headline at the top"), normalized bbox, user-supplied
-  mask PNG, global no-mask. Agent uses vision to locate elements,
-  programmatically generates masks, calls `image_generation` to modify
-  only the masked region while preserving 99% of pixels 1:1.
+  `input_image_mask` parameter when the active runtime exposes mask-aware
+  editing. Four region-specifier paths — natural language ("the headline at the
+  top"), normalized bbox, user-supplied mask PNG, global no-mask. Agent uses
+  vision to locate elements, programmatically generates masks, then calls the
+  active image generation tool to modify only the masked region while preserving
+  99% of pixels 1:1. If Codex only exposes a prompt-only `image_gen.imagegen`
+  wrapper, Mode 2 generation still works but masked Mode 3 edits must hard-stop
+  rather than pretending to preserve pixels.
 
 ## Key design decisions (verified)
 
