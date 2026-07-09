@@ -4,6 +4,12 @@
 >
 > ---
 
+> **Note from Jesse Qin:** This is a personal fork I keep for my own reference/use — I have not made any code contributions here. Full credit and all engineering work belongs to the original project below.
+>
+> **Original project:** https://github.com/norahe0304-art/30x-image
+>
+> ---
+
 # 30x-image
 
 A Codex / Claude Code skill that generates on-brand marketing imagery via
